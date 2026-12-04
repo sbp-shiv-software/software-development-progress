@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Software progress</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --line: #e7e7e7;
+    --ring: rgba(11,11,11,0.10);
+    --todo: #257de0;
+    --doing: #f47230;
+    --done: #00b894;
+    --empty: #e7e7e7;
+    --late: #dc3c3d;
+    --late-text: #b42324;
+    --hover: rgba(11,11,11,0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --line: #303030;
+      --ring: rgba(255,255,255,0.10);
+      --todo: #338ced;
+      --doing: #e76624;
+      --done: #00a888;
+      --empty: #303030;
+      --late: #dc3c3d;
+      --late-text: #f07a7a;
+      --hover: rgba(255,255,255,0.05);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 4px; }
+  .sub { color: var(--ink-2); margin: 0 0 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--ring); border-radius: 12px;
+    padding: 18px 18px 14px; min-width: 0;
+  }
+  .card { position: relative; }
+  .card h2 { font-size: 18px; margin: 0 0 2px; padding-right: 40px; }
+  .info {
+    position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid var(--ring); background: var(--surface); color: var(--ink-2);
+    font: italic 600 16px/1 Georgia, "Times New Roman", serif; cursor: pointer;
+  }
+  .info:hover, .info[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+  .about {
+    position: absolute; top: 48px; right: 12px; left: 12px; z-index: 5;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 14px 16px 16px;
+  }
+  .about[hidden] { display: none; }
+  .about h3 { font-size: 16px; margin: 0 28px 6px 0; }
+  .about p { margin: 0; font-size: 15px; }
+  .about p.none { color: var(--ink-2); }
+  .about .x {
+    position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 6px;
+    background: none; color: var(--ink-2); font: 20px/1 system-ui, sans-serif; cursor: pointer;
+  }
+  .about .x:hover { background: var(--hover); color: var(--ink); }
+  .card .note { color: var(--ink-2); font-size: 14px; margin: 0 0 8px; min-height: 21px; }
+  .donut { display: block; width: 100%; max-width: 220px; height: auto; margin: 4px auto 10px; }
+  .donut .slice { cursor: pointer; outline: none; transition: opacity .12s; }
+  .donut .slice:focus-visible { stroke: var(--ink); stroke-width: 3; }
+  .donut.has-pick .slice:not(.picked) { opacity: .35; }
+  .donut .big { font-size: 30px; font-weight: 650; fill: var(--ink); }
+  .donut .small { font-size: 13px; fill: var(--ink-2); }
+  .legend { list-style: none; margin: 0; padding: 0; }
+  .legend button {
+    width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 8px;
+    border: 0; border-radius: 8px; background: none; color: var(--ink);
+    font: inherit; text-align: left; cursor: pointer;
+  }
+  .legend button:hover, .legend button[aria-pressed="true"] { background: var(--hover); }
+  .legend button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ring); }
+  .legend button:disabled { cursor: default; color: var(--ink-2); }
+  .legend button:disabled:hover { background: none; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend .n { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend .pct { color: var(--ink-2); width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+  .hint { color: var(--ink-2); margin: 22px 0 0; }
+  .panel {
+    background: var(--surface); border: 1px solid var(--ring); border-radius: 12px;
+    margin-top: 22px; padding: 18px; min-width: 0;
+  }
+  .panel[hidden] { display: none; }
+  .panel-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .panel-head h2 { font-size: 20px; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .panel-head .close {
+    margin-left: auto; border: 1px solid var(--ring); background: none; color: var(--ink);
+    border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer;
+  }
+  .panel-head .close:hover { background: var(--hover); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-2); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  td.k, td.d, td.p { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.k { color: var(--ink-2); }
+  tbody tr:hover { background: var(--hover); }
+  .st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .late { color: var(--late-text); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .late::before { content: "\26A0\FE0E  "; }
+  .empty-msg { color: var(--ink-2); padding: 8px 0; }
+  .tip {
+    position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; font-size: 14px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap;
+  }
+  .tip[hidden] { display: none; }
+  footer { color: var(--ink-2); font-size: 14px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Software progress</h1>
+  <p class="sub" id="sub"></p>
+  <div class="cards" id="cards"></div>
+  <p class="hint" id="hint">Click a colour on any circle, or a line under it, to see those tasks.</p>
+  <section class="panel" id="panel" hidden aria-live="polite">
+    <div class="panel-head">
+      <h2 id="panel-title"></h2>
+      <button class="close" id="close" type="button">Close</button>
+    </div>
+    <div class="scroll"><table id="table"></table></div>
+  </section>
+  <footer id="foot"></footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const DATA = {"asOf": "4 Dec 2026, 12:32", "today": "2026-12-04", "projects": [{"name": "Statement Analyzer", "about": "A Windows program for the office team. It reads bank-statement workbooks from Perfios, sorts every transaction into the right group (learning from each answer the team gives), and writes the finished Excel workbooks with the summary and charts. First version due by the end of December 2026; a web version follows in January 2027.", "found": true, "tasks": [{"key": "KAN-12", "title": "Create project folder structure", "epic": "Foundation", "due": "2026-11-20", "status": "done"}, {"key": "KAN-13", "title": "Git repo and .gitignore", "epic": "Foundation", "due": "2026-11-20", "status": "done"}, {"key": "KAN-14", "title": "Virtual environment", "epic": "Foundation", "due": "2026-11-21", "status": "done"}, {"key": "KAN-15", "title": "Create pyproject.toml", "epic": "Foundation", "due": "2026-11-21", "status": "done"}, {"key": "KAN-17", "title": "Install pytest and ruff and test", "epic": "Foundation", "due": "2026-11-24", "status": "done"}, {"key": "KAN-19", "title": "Write README.md", "epic": "Foundation", "due": "2026-11-24", "status": "done"}, {"key": "KAN-20", "title": "Keep code OS-independent", "epic": "Foundation", "due": "2026-11-25", "status": "done"}, {"key": "KAN-22", "title": "Upload safety checks", "epic": "Perfios Excel Reader", "due": "2026-11-26", "status": "done"}, {"key": "KAN-21", "title": "Set up project on MacBook", "epic": "Foundation", "due": "2026-11-27", "status": "todo"}, {"key": "KAN-23", "title": "Open workbook read-only (values only)", "epic": "Perfios Excel Reader", "due": "2026-11-27", "status": "done"}, {"key": "KAN-24", "title": "Read Xns1 by header name", "epic": "Perfios Excel Reader", "due": "2026-11-28", "status": "done"}, {"key": "KAN-25", "title": "Money as Decimal and CR/DR", "epic": "Perfios Excel Reader", "due": "2026-11-28", "status": "done"}, {"key": "KAN-26", "title": "Read Statements Considered", "epic": "Perfios Excel Reader", "due": "2026-11-30", "status": "done"}, {"key": "KAN-27", "title": "Compute OD LIMIT and ID labels", "epic": "Perfios Excel Reader", "due": "2026-12-01", "status": "done"}, {"key": "KAN-66", "title": "Handle statements REJECTED by Perfios (hand-made Xns1 workbook, red labels)", "epic": "Perfios Excel Reader", "due": "2026-12-02", "status": "done"}, {"key": "KAN-68", "title": "Rejected statement: hand-typed workbook without Statements Considered (--rejected)", "epic": "Perfios Excel Reader", "due": "2026-12-02", "status": "done"}, {"key": "KAN-77", "title": "Workout sheet: ADDRESS block from Statements Considered", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-02", "status": "doing"}, {"key": "KAN-28", "title": "Reader tests", "epic": "Perfios Excel Reader", "due": "2026-12-03", "status": "done"}, {"key": "KAN-69", "title": "Tests with hand-typed (rejected) workbook", "epic": "Perfios Excel Reader", "due": "2026-12-03", "status": "done"}, {"key": "KAN-29", "title": "Pattern store design", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-04", "status": "done"}, {"key": "KAN-30", "title": "Seed pattern store from labelled reference workbooks", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-05", "status": "done"}, {"key": "KAN-74", "title": "Decision: may bank-statement text be sent to an online AI? (bosses)", "epic": "AI Suggestions (optional, OFF by default)", "due": "2026-12-05", "status": "todo"}, {"key": "KAN-31", "title": "Pattern matcher: Description + Category + CR/DR gives C2 and GROUP", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-08", "status": "done"}, {"key": "KAN-32", "title": "Normalise a description into a party key", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-08", "status": "done"}, {"key": "KAN-33", "title": "Lookup by (party key, CR/DR)", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-08", "status": "done"}, {"key": "KAN-35", "title": "Ask the user for C2 and GROUP on unmatched rows (once per unique party)", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-09", "status": "done"}, {"key": "KAN-73", "title": "Missing \"Statements Considered\" sheet: ask for status and OD data (replaces --rejected flag)", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-09", "status": "done"}, {"key": "KAN-83", "title": "Pattern store: detect a clash between two users' answers and show both", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-09", "status": "done"}, {"key": "KAN-36", "title": "Accuracy test: pattern hit rate and correctness on held-out labelled rows", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-10", "status": "done"}, {"key": "KAN-70", "title": "Command-line entry point and command-line asker (first way to run the whole loop)", "epic": "CLI, A3 print setup and v1 acceptance", "due": "2026-12-10", "status": "todo"}, {"key": "KAN-82", "title": "Row check: input Xns1, working Xns1 sheet and COPY sheet must have the same rows", "epic": "Output Workbooks", "due": "2026-12-10", "status": "doing"}, {"key": "KAN-84", "title": "Financier list: a financier name in the description locks FINANCE / FINANCE DUE", "epic": "Classification (pattern store + ask the user)", "due": "2026-12-10", "status": "doing"}, {"key": "KAN-37", "title": "Base name; bank short-name table; -v2 rule", "epic": "Output Workbooks", "due": "2026-12-11", "status": "todo"}, {"key": "KAN-52", "title": "Local web app skeleton (FastAPI on localhost) and health check", "epic": "Demo web page (local only, MVP)", "due": "2026-12-11", "status": "todo"}, {"key": "KAN-38", "title": "Rounding; sort; MONTH column", "epic": "Output Workbooks", "due": "2026-12-12", "status": "todo"}, {"key": "KAN-53", "title": "Upload page with safety checks (.xlsx only, 20 MB, random storage names)", "epic": "Demo web page (local only, MVP)", "due": "2026-12-12", "status": "todo"}, {"key": "KAN-39", "title": "EDITED workbook: COPY and Xns1 sheets", "epic": "Output Workbooks", "due": "2026-12-14", "status": "todo"}, {"key": "KAN-79", "title": "Missing-sheet form on the web page: status, OD data, address and pincode", "epic": "Demo web page (local only, MVP)", "due": "2026-12-14", "status": "todo"}, {"key": "KAN-40", "title": "Pivot computation in code", "epic": "Output Workbooks", "due": "2026-12-15", "status": "todo"}, {"key": "KAN-75", "title": "Settings file with the AI switch (default OFF)", "epic": "AI Suggestions (optional, OFF by default)", "due": "2026-12-15", "status": "todo"}, {"key": "KAN-41", "title": "Workout sheet layout and status colors (VERIFIED blue; FRAUD, REFER, REJECTED red)", "epic": "Output Workbooks", "due": "2026-12-16", "status": "todo"}, {"key": "KAN-42", "title": "Chart tables BT and FT + tests", "epic": "Output Workbooks", "due": "2026-12-17", "status": "todo"}, {"key": "KAN-34", "title": "AI engine slot: ranked C2 and GROUP options with match % (local or online)", "epic": "AI Suggestions (optional, OFF by default)", "due": "2026-12-18", "status": "todo"}, {"key": "KAN-43", "title": "Native CR and DR column charts", "epic": "Output Workbooks", "due": "2026-12-18", "status": "todo"}, {"key": "KAN-55", "title": "Ask-the-user screen: C2 and GROUP dropdowns (search, add new, match %)", "epic": "Demo web page (local only, MVP)", "due": "2026-12-18", "status": "todo"}, {"key": "KAN-44", "title": "WORKOUT workbook: Chart sheet", "epic": "Output Workbooks", "due": "2026-12-19", "status": "todo"}, {"key": "KAN-56", "title": "Download the EDITED and WORKOUT workbooks (no PDF)", "epic": "Demo web page (local only, MVP)", "due": "2026-12-22", "status": "todo"}, {"key": "KAN-76", "title": "AI accuracy test and data masking (invented or masked rows only)", "epic": "AI Suggestions (optional, OFF by default)", "due": "2026-12-22", "status": "todo"}, {"key": "KAN-48", "title": "Compare WORKOUT workbook with the reference workbook (values and chart data)", "epic": "CLI, A3 print setup and v1 acceptance", "due": "2026-12-23", "status": "todo"}, {"key": "KAN-49", "title": "End-to-end run on all reference files", "epic": "CLI, A3 print setup and v1 acceptance", "due": "2026-12-24", "status": "todo"}, {"key": "KAN-58", "title": "Web tests and demo walkthrough with invented data", "epic": "Demo web page (local only, MVP)", "due": "2026-12-24", "status": "todo"}, {"key": "KAN-50", "title": "Security and code review", "epic": "CLI, A3 print setup and v1 acceptance", "due": "2026-12-26", "status": "todo"}, {"key": "KAN-51", "title": "v1 release tag and handover notes", "epic": "CLI, A3 print setup and v1 acceptance", "due": "2026-12-29", "status": "todo"}, {"key": "KAN-54", "title": "Processing job and progress", "epic": "Web App hardening (v1.1: login, job progress)", "due": "2027-01-08", "status": "todo"}, {"key": "KAN-57", "title": "Login", "epic": "Web App hardening (v1.1: login, job progress)", "due": "2027-01-14", "status": "todo"}, {"key": "KAN-59", "title": "Dockerfile (xlsx output only, no LibreOffice)", "epic": "Server and Hardening", "due": "2027-01-16", "status": "todo"}, {"key": "KAN-60", "title": "Linux host setup", "epic": "Server and Hardening", "due": "2027-01-19", "status": "todo"}, {"key": "KAN-61", "title": "HTTPS and secrets handling", "epic": "Server and Hardening", "due": "2027-01-20", "status": "todo"}, {"key": "KAN-62", "title": "Auto-delete uploads after N days", "epic": "Server and Hardening", "due": "2027-01-21", "status": "todo"}, {"key": "KAN-63", "title": "Safe logging; limits; backups", "epic": "Server and Hardening", "due": "2027-01-23", "status": "todo"}, {"key": "KAN-64", "title": "Final security review", "epic": "Server and Hardening", "due": "2027-01-26", "status": "todo"}, {"key": "KAN-65", "title": "Go-live checklist", "epic": "Server and Hardening", "due": "2027-01-27", "status": "todo"}, {"key": "KAN-45", "title": "(Not planned) A3 fit-to-width page setup: left to the user in Excel", "epic": "Post-MVP backlog (v1.1)", "due": "", "status": "todo"}, {"key": "KAN-46", "title": "(Not planned) PDF export with LibreOffice headless", "epic": "Post-MVP backlog (v1.1)", "due": "", "status": "todo"}, {"key": "KAN-47", "title": "(Not planned) Optional Excel COM export (Windows only)", "epic": "Post-MVP backlog (v1.1)", "due": "", "status": "todo"}, {"key": "KAN-71", "title": "Perfios API reader (future, after MVP)", "epic": "Post-MVP backlog (v1.1)", "due": "", "status": "todo"}, {"key": "KAN-80", "title": "Ask for the pincode (optional) and manual address when missing", "epic": "Classification (pattern store + ask the user)", "due": "", "status": "todo"}, {"key": "KAN-81", "title": "Write the ADDRESS block in the Workout sheet", "epic": "Classification (pattern store + ask the user)", "due": "", "status": "todo"}]}, {"name": "PO-Watchdog", "about": "Watches the company Gmail. When a purchase bill is emailed to a supplier and the supplier sends back an invoice, it compares the two product by product, then emails a report (Excel and PDF) showing anything short, extra, not supplied or not ordered. It runs in Google's cloud, so no computer needs to be on, and staff change email addresses in a simple Google Sheet without touching any code.", "found": true, "tasks": [{"key": "POW-5", "title": "Design how bills and invoices are matched (thread, bill number, bill date, products)", "epic": "Core checker (reading bills and invoices, matching, comparing)", "due": "2026-12-03", "status": "done"}, {"key": "POW-6", "title": "Read Excel/CSV bills and invoices", "epic": "Core checker (reading bills and invoices, matching, comparing)", "due": "2026-12-03", "status": "done"}, {"key": "POW-7", "title": "Read PDF and photo invoices with Claude (needs an API key)", "epic": "Core checker (reading bills and invoices, matching, comparing)", "due": "2026-12-03", "status": "done"}, {"key": "POW-8", "title": "Compare products and mark OK / Short / Excess / Not supplied / Not ordered", "epic": "Core checker (reading bills and invoices, matching, comparing)", "due": "2026-12-03", "status": "done"}, {"key": "POW-9", "title": "Automated tests for the matching logic", "epic": "Core checker (reading bills and invoices, matching, comparing)", "due": "2026-12-03", "status": "done"}, {"key": "POW-10", "title": "Build Excel and PDF report and email it", "epic": "Reports and alerts", "due": "2026-12-04", "status": "done"}, {"key": "POW-11", "title": "Problem alert emails (unreadable file, invoice with no matching bill)", "epic": "Reports and alerts", "due": "2026-12-04", "status": "done"}, {"key": "POW-12", "title": "Settings tab in a Google Sheet for all email addresses", "epic": "Easy setup for non-technical staff", "due": "2026-12-04", "status": "done"}, {"key": "POW-13", "title": "PO Watchdog menu (Start, Stop, Check mail now, Check my settings, Set API key)", "epic": "Easy setup for non-technical staff", "due": "2026-12-04", "status": "done"}, {"key": "POW-14", "title": "Support several supplier companies, including different reply addresses", "epic": "Easy setup for non-technical staff", "due": "2026-12-04", "status": "done"}, {"key": "POW-15", "title": "One-file code bundle for easy copy-paste install", "epic": "Easy setup for non-technical staff", "due": "2026-12-05", "status": "done"}, {"key": "POW-16", "title": "Step-by-step setup guide", "epic": "Easy setup for non-technical staff", "due": "2026-12-05", "status": "done"}, {"key": "POW-17", "title": "Demo bill and invoice files", "epic": "Easy setup for non-technical staff", "due": "2026-12-05", "status": "done"}, {"key": "POW-18", "title": "Demo install on a test Google account", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "doing"}, {"key": "POW-19", "title": "Run the demo test and check the report arrives correctly", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-20", "title": "Test with real PDF invoices", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-21", "title": "Test with a real supplier bill and invoice (data anonymised)", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-22", "title": "Tune the reader for the real supplier's invoice layout if needed", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-23", "title": "Install on the company's real Gmail account", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-24", "title": "Fill in real Settings and turn on watching (go-live)", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-25", "title": "Watch the first week of real invoices and fix issues", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "todo"}, {"key": "POW-26", "title": "Send shortage/excess reports only to our staff, never to the supplier", "epic": "Demo, testing and go-live", "due": "2026-12-05", "status": "done"}]}]};
+
+const STATES = [
+  { id: "todo",  label: "To do",       color: "var(--todo)" },
+  { id: "doing", label: "In progress", color: "var(--doing)" },
+  { id: "done",  label: "Done",        color: "var(--done)" },
+];
+const LABEL = Object.fromEntries(STATES.map(s => [s.id, s.label]));
+const COLOR = Object.fromEntries(STATES.map(s => [s.id, s.color]));
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function niceDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const c of kids) if (c != null) n.append(c);
+  return n;
+}
+const SVG = "http://www.w3.org/2000/svg";
+function svg(tag, attrs) {
+  const n = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  return n;
+}
+
+// One card per project, in the order of projects.json.
+const groups = DATA.projects.map((p, i) => ({
+  id: "p" + i, name: p.name, about: p.about, found: p.found, tasks: p.tasks,
+}));
+
+let pick = null;     // {group, state}
+let aboutOpen = null; // id of the card whose info popup is open
+const tip = document.getElementById("tip");
+
+function arcPath(cx, cy, r0, r1, a0, a1) {
+  const p = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const [x0, y0] = p(r1, a0), [x1, y1] = p(r1, a1), [x2, y2] = p(r0, a1), [x3, y3] = p(r0, a0);
+  return `M${x0},${y0}A${r1},${r1} 0 ${large} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${large} 0 ${x3},${y3}Z`;
+}
+
+function drawDonut(g) {
+  const total = g.tasks.length;
+  const counts = Object.fromEntries(STATES.map(s => [s.id, g.tasks.filter(t => t.status === s.id).length]));
+  const s = svg("svg", { viewBox: "0 0 200 200", class: "donut", role: "img",
+    "aria-label": `${g.name}: ` + STATES.map(st => `${counts[st.id]} ${st.label.toLowerCase()}`).join(", ") });
+  const cx = 100, cy = 100, r1 = 92, r0 = 62;
+  if (!total) {
+    s.append(svg("circle", { cx, cy, r: (r0 + r1) / 2, fill: "none", stroke: "var(--empty)", "stroke-width": r1 - r0 }));
+  } else {
+    let a = 0;
+    for (const st of STATES) {
+      const n = counts[st.id];
+      if (!n) continue;
+      const sweep = (n / total) * Math.PI * 2;
+      const shape = n === total
+        ? svg("circle", { cx, cy, r: (r0 + r1) / 2, fill: "none", stroke: st.color, "stroke-width": r1 - r0 })
+        : svg("path", { d: arcPath(cx, cy, r0, r1, a, a + sweep), fill: st.color, stroke: "var(--surface)", "stroke-width": 2, "stroke-linejoin": "round" });
+      shape.classList.add("slice");
+      shape.dataset.state = st.id;
+      shape.setAttribute("tabindex", "0");
+      shape.setAttribute("role", "button");
+      shape.setAttribute("aria-label", `${st.label}: ${n} tasks. Show them.`);
+      const text = `${st.label}: ${n} of ${total} tasks (${Math.round(n / total * 100)}%)`;
+      shape.addEventListener("mousemove", e => showTip(e, text));
+      shape.addEventListener("mouseleave", hideTip);
+      shape.addEventListener("click", () => choose(g, st.id));
+      shape.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(g, st.id); } });
+      s.append(shape);
+      a += sweep;
+    }
+  }
+  const big = svg("text", { x: cx, y: cy + 4, "text-anchor": "middle", class: "big" });
+  big.textContent = total ? `${Math.round(counts.done / total * 100)}%` : "0";
+  const small = svg("text", { x: cx, y: cy + 26, "text-anchor": "middle", class: "small" });
+  small.textContent = total ? "done" : "tasks";
+  s.append(big, small);
+  return { svg: s, counts, total };
+}
+
+function render() {
+  const cards = document.getElementById("cards");
+  cards.replaceChildren();
+  for (const g of groups) {
+    const { svg: donut, counts, total } = drawDonut(g);
+    if (pick && pick.group === g.id) {
+      donut.classList.add("has-pick");
+      donut.querySelectorAll(".slice").forEach(sl => sl.classList.toggle("picked", sl.dataset.state === pick.state));
+    }
+    const note = g.found ? `${counts.done} of ${total} tasks done` : "No tasks in the task list yet";
+    const legend = el("ul", { class: "legend" });
+    for (const st of STATES) {
+      const n = counts[st.id];
+      const btn = el("button", { type: "button", "aria-pressed": String(!!(pick && pick.group === g.id && pick.state === st.id)) },
+        el("span", { class: "sw", style: `background:${st.color}` }),
+        el("span", { text: st.label }),
+        el("span", { class: "n", text: String(n) }),
+        el("span", { class: "pct", text: total ? Math.round(n / total * 100) + "%" : "" }));
+      if (!n) btn.disabled = true;
+      btn.addEventListener("click", () => choose(g, st.id));
+      legend.append(el("li", {}, btn));
+    }
+    const popId = "about-" + g.id;
+    const open = aboutOpen === g.id;
+    const info = el("button", { class: "info", type: "button", text: "i",
+      "aria-label": `About ${g.name}`, title: `About ${g.name}`,
+      "aria-expanded": String(open), "aria-controls": popId });
+    info.addEventListener("click", e => { e.stopPropagation(); toggleAbout(g.id); });
+    const x = el("button", { class: "x", type: "button", "aria-label": "Close", text: "×" });
+    x.addEventListener("click", () => toggleAbout(null));
+    const pop = el("div", { class: "about", id: popId, role: "dialog", "aria-label": `About ${g.name}` },
+      x, el("h3", { text: g.name }),
+      g.about ? el("p", { text: g.about }) : el("p", { class: "none", text: "No description added yet." }));
+    pop.hidden = !open;
+    pop.addEventListener("click", e => e.stopPropagation());
+    cards.append(el("article", { class: "card", id: "card-" + g.id },
+      el("h2", { text: g.name }), info, pop, el("p", { class: "note", text: note }), donut, legend));
+  }
+  if (aboutOpen) document.querySelector(`#card-${aboutOpen} .x`)?.focus();
+}
+
+function toggleAbout(id) {
+  const back = aboutOpen;
+  aboutOpen = aboutOpen === id ? null : id;
+  render();
+  if (!aboutOpen && back) document.querySelector(`#card-${back} .info`)?.focus();
+}
+document.addEventListener("click", () => { if (aboutOpen) toggleAbout(null); });
+
+function choose(g, state) {
+  if (pick && pick.group === g.id && pick.state === state) { closePanel(); return; }
+  pick = { group: g.id, state };
+  hideTip();
+  render();
+  const rows = g.tasks.filter(t => t.status === state);
+  const title = document.getElementById("panel-title");
+  title.replaceChildren(
+    el("span", { class: "sw", style: `background:${COLOR[state]};width:14px;height:14px` }),
+    el("span", { text: `${g.name}: ${LABEL[state].toLowerCase()} (${rows.length})` }));
+  const table = document.getElementById("table");
+  const showProject = g.isAll && DATA.projects.length > 1;
+  const head = el("tr", {},
+    ...(showProject ? [el("th", { text: "Project" })] : []),
+    el("th", { text: "Task no." }), el("th", { text: "Task" }), el("th", { text: "Part of" }),
+    el("th", { text: "Due by" }), el("th", { text: "Status" }));
+  const body = el("tbody");
+  for (const t of rows) {
+    const isLate = t.due && t.due < DATA.today && t.status !== "done";
+    body.append(el("tr", {},
+      ...(showProject ? [el("td", { class: "p", text: t.project })] : []),
+      el("td", { class: "k", text: t.key }),
+      el("td", { text: t.title }),
+      el("td", { text: t.epic || "—" }),
+      el("td", { class: "d" }, niceDate(t.due) || "No date", isLate ? el("div", { class: "late", text: "Late" }) : null),
+      el("td", {}, el("span", { class: "st" },
+        el("span", { class: "sw", style: `background:${COLOR[t.status]}` }), LABEL[t.status]))));
+  }
+  table.replaceChildren(el("thead", {}, head), body);
+  document.getElementById("panel").hidden = false;
+  document.getElementById("hint").hidden = true;
+  document.getElementById("panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function closePanel() {
+  pick = null;
+  document.getElementById("panel").hidden = true;
+  document.getElementById("hint").hidden = false;
+  render();
+}
+
+function showTip(e, text) {
+  tip.textContent = text;
+  tip.hidden = false;
+  const pad = 12, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + pad, y = e.clientY + pad;
+  if (x + w > window.innerWidth - 4) x = e.clientX - w - pad;
+  if (y + h > window.innerHeight - 4) y = e.clientY - h - pad;
+  tip.style.left = Math.max(4, x) + "px";
+  tip.style.top = Math.max(4, y) + "px";
+}
+function hideTip() { tip.hidden = true; }
+
+document.getElementById("close").addEventListener("click", closePanel);
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (aboutOpen) toggleAbout(null); else if (pick) closePanel();
+});
+document.getElementById("sub").textContent = `Updated ${DATA.asOf}. Each circle shows how many tasks are still to do, being worked on, or finished.`;
+document.getElementById("foot").textContent =
+  "Counts are tasks only. Bigger pieces of work show in the “Part of” column. " +
+  "“Late” means the due date has passed and the task is not done yet. " +
+  "This page is a snapshot: it changes only when it is refreshed.";
+render();
+</script>
+</body>
+</html>
